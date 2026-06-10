@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="스터디 플래너">
+<title>📚 스터디 플래너</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: #16181d;
+    color: #e8eaf0;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: #1d2027;
+    border-bottom: 1px solid #2a2e38;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 17px; }
+  header .date { color: #9aa3b5; font-size: 13px; }
+  header .total { margin-left: auto; font-size: 14px; color: #ffd166; font-weight: bold; }
+
+  main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .cols { display: grid; grid-template-columns: 1fr; gap: 14px; max-width: 760px; margin: 0 auto; }
+  @media (min-width: 800px) { .cols { grid-template-columns: 1fr 340px; max-width: 1100px; } }
+
+  section {
+    background: #1d2027;
+    border: 1px solid #2a2e38;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  section > h2 {
+    font-size: 14px;
+    padding: 13px 16px;
+    border-bottom: 1px solid #2a2e38;
+    color: #b8c0d0;
+  }
+  section > h2 small { font-weight: normal; color: #6b7488; font-size: 11px; }
+  .body { padding: 12px; }
+
+  /* 할 일 */
+  .todo-item {
+    background: #242833;
+    border: 1px solid #323848;
+    border-left: 6px solid #888;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .todo-item.running { border-color: #ffd166; box-shadow: 0 0 14px rgba(255, 209, 102, 0.15); }
+  .todo-item.done { opacity: 0.55; }
+  .row1 { display: flex; align-items: center; gap: 10px; }
+  .row1 input[type="checkbox"] { width: 22px; height: 22px; flex-shrink: 0; }
+  .nm { font-size: 17px; font-weight: bold; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm.done-text { text-decoration: line-through; }
+  .btn {
+    border: none; border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 15px; font-weight: bold;
+    cursor: pointer; white-space: nowrap;
+    min-height: 44px;
+  }
+  .btn.start { background: #2e7d4f; color: #fff; }
+  .btn.stop { background: #c44545; color: #fff; }
+  .row2 { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .note-in, .min-in {
+    background: #1a1d24;
+    border: 1px solid #2e3442;
+    border-radius: 8px;
+    color: #c8d0e0;
+    font-size: 14px;
+    padding: 9px 10px;
+    outline: none;
+  }
+  .note-in { flex: 1; min-width: 0; }
+  .min-in { width: 64px; text-align: center; }
+  .tm { font-size: 14px; color: #9aa3b5; white-space: nowrap; }
+  .tm b { color: #ffd166; }
+  .bar-bg { height: 6px; background: #1a1d24; border-radius: 3px; margin-top: 9px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .del {
+    background: none; border: none;
+    color: #5b6478; font-size: 17px;
+    padding: 6px 8px; cursor: pointer;
+  }
+  .empty { text-align: center; color: #6b7488; font-size: 14px; padding: 30px 10px; line-height: 1.8; }
+  .unit { font-size: 13px; color: #8891a5; }
+
+  /* 템플릿 */
+  .tpl {
+    background: #242833;
+    border: 1px solid #323848;
+    border-radius: 12px;
+    padding: 11px 14px;
+    margin-bottom: 8px;
+  }
+  .tpl .trow { display: flex; align-items: center; gap: 10px; }
+  .tpl input[type="color"] { width: 30px; height: 30px; border: none; background: none; flex-shrink: 0; }
+  .tpl .tnm {
+    flex: 1; min-width: 0;
+    background: transparent; border: none; outline: none;
+    color: #e8eaf0; font-size: 16px; font-weight: bold;
+  }
+  .tpl .add {
+    background: #2e3442; color: #e8eaf0;
+    border: 1px solid #3d4454; border-radius: 10px;
+    padding: 10px 16px; font-size: 14px; font-weight: bold;
+    cursor: pointer; min-height: 44px; white-space: nowrap;
+  }
+  .add-tpl-btn {
+    width: 100%;
+    background: #242833;
+    border: 1px dashed #3d4454;
+    border-radius: 12px;
+    color: #8891a5;
+    padding: 13px;
+    cursor: pointer;
+    font-size: 14px;
+    min-height: 44px;
+  }
+
+  /* 시간표 */
+  .timetable { display: flex; flex-direction: column; gap: 2px; }
+  .tt-row { display: flex; align-items: center; gap: 6px; }
+  .tt-hour { width: 22px; font-size: 10px; color: #6b7488; text-align: right; flex-shrink: 0; }
+  .tt-cells { display: flex; flex: 1; gap: 2px; }
+  .tt-cell { flex: 1; height: 13px; background: #242833; border-radius: 3px; }
+  .tt-cell.now { outline: 1px solid #ffd166; }
+  .legend { padding: 10px 14px 4px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 7px; }
+  .legend-item .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .legend-item .lg-time { margin-left: auto; color: #9aa3b5; font-size: 12px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>📚 스터디 플래너</h1>
+    <span class="date" id="date-label"></span>
+    <span class="total" id="total-label"></span>
+  </header>
+  <main>
+    <div class="cols">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <section>
+          <h2>오늘 할 일 ✅</h2>
+          <div class="body" id="todo-list"></div>
+        </section>
+        <section>
+          <h2>과목 템플릿 <small>— "＋ 추가"를 누르면 오늘 할 일에 들어가요</small></h2>
+          <div class="body" id="tpl-list"></div>
+        </section>
+      </div>
+      <section>
+        <h2>24시간 시간표 🕐 <small>한 칸 = 10분</small></h2>
+        <div class="legend" id="legend"></div>
+        <div class="body" id="timetable"></div>
+      </section>
+    </div>
+  </main>
+
+<script>
+const STORE_KEY = 'study-planner-state';
+const PALETTE = ['#4f8ef7', '#f76e6e', '#41c98e', '#b07cf7', '#f7a64f', '#4fd0e0', '#e85f9c', '#9bc94f'];
+
+function uid() { return 'id-' + Date.now() + '-' + Math.floor(Math.random() * 10000); }
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function defaultState() {
+  return {
+    date: todayStr(),
+    templates: [
+      { id: 'tpl-math', name: '수학', color: '#4f8ef7', note: '', minutes: 60 },
+      { id: 'tpl-kor', name: '국어', color: '#f76e6e', note: '', minutes: 60 },
+      { id: 'tpl-eng', name: '영어', color: '#41c98e', note: '', minutes: 60 },
+    ],
+    todos: [],
+  };
+}
+
+let state = defaultState();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+  if (saved && Array.isArray(saved.todos)) state = Object.assign(defaultState(), saved);
+} catch (e) {}
+
+// 날짜가 바뀌면 할 일 구조는 유지하고 공부 기록만 초기화
+function rolloverIfNewDay() {
+  if (state.date !== todayStr()) {
+    for (const t of state.todos) {
+      t.sessions = [];
+      t.runningStart = null;
+      t.done = false;
+    }
+    state.date = todayStr();
+    save();
+  }
+}
+
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function commit() { save(); render(); }
+
+function fmtMin(totalMin) {
+  const h = Math.floor(totalMin / 60), m = Math.round(totalMin % 60);
+  if (h > 0 && m > 0) return h + '시간 ' + m + '분';
+  if (h > 0) return h + '시간';
+  return m + '분';
+}
+
+function fmtRunning(ms) {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const mm = String(m).padStart(2, '0'), ss = String(sec).padStart(2, '0');
+  return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+}
+
+function studiedMs(todo, now) {
+  let ms = 0;
+  for (const s of (todo.sessions || [])) ms += s.end - s.start;
+  if (todo.runningStart) ms += now - todo.runningStart;
+  return ms;
+}
+
+function startTodo(todo) {
+  const now = Date.now();
+  for (const t of state.todos) {
+    if (t.runningStart) {
+      t.sessions = t.sessions || [];
+      t.sessions.push({ start: t.runningStart, end: now });
+      t.runningStart = null;
+    }
+  }
+  todo.runningStart = now;
+  commit();
+}
+
+function stopTodo(todo) {
+  if (!todo.runningStart) return;
+  const now = Date.now();
+  todo.sessions = todo.sessions || [];
+  if (now - todo.runningStart > 1000) {
+    todo.sessions.push({ start: todo.runningStart, end: now });
+  }
+  todo.runningStart = null;
+  commit();
+}
+
+function renderTodos(now) {
+  const wrap = document.getElementById('todo-list');
+  wrap.innerHTML = '';
+  if (state.todos.length === 0) {
+    wrap.innerHTML = '<div class="empty">아직 할 일이 없어요.<br>아래 과목 템플릿에서 "＋ 추가"를 눌러보세요!</div>';
+    return;
+  }
+  for (const todo of state.todos) {
+    const item = document.createElement('div');
+    item.className = 'todo-item' + (todo.runningStart ? ' running' : '') + (todo.done ? ' done' : '');
+    item.style.borderLeftColor = todo.color;
+
+    const row1 = document.createElement('div');
+    row1.className = 'row1';
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = !!todo.done;
+    chk.addEventListener('change', () => { todo.done = chk.checked; commit(); });
+
+    const nm = document.createElement('span');
+    nm.className = 'nm' + (todo.done ? ' done-text' : '');
+    nm.textContent = todo.name;
+    nm.style.color = todo.color;
+
+    const tm = document.createElement('span');
+    tm.className = 'tm';
+    const ms = studiedMs(todo, now);
+    if (todo.runningStart) {
+      tm.innerHTML = '<b>⏱ ' + fmtRunning(ms) + '</b> / ' + fmtMin(todo.minutes);
+    } else {
+      tm.innerHTML = '<b>' + fmtMin(ms / 60000) + '</b> / ' + fmtMin(todo.minutes);
+    }
+
+    const btn = document.createElement('button');
+    if (todo.runningStart) {
+      btn.className = 'btn stop';
+      btn.textContent = '⏹ 끝';
+      btn.addEventListener('click', () => stopTodo(todo));
+    } else {
+      btn.className = 'btn start';
+      btn.textContent = '▶ 시작';
+      btn.addEventListener('click', () => startTodo(todo));
+    }
+
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '✕';
+    del.addEventListener('click', () => {
+      state.todos = state.todos.filter(t => t.id !== todo.id);
+      commit();
+    });
+
+    row1.append(chk, nm, tm, btn, del);
+
+    const row2 = document.createElement('div');
+    row2.className = 'row2';
+    const note = document.createElement('input');
+    note.className = 'note-in';
+    note.value = todo.note || '';
+    note.placeholder = '오늘 할 내용 메모';
+    note.addEventListener('change', () => { todo.note = note.value; commit(); });
+    const mins = document.createElement('input');
+    mins.className = 'min-in';
+    mins.type = 'number';
+    mins.min = 5; mins.step = 5;
+    mins.value = todo.minutes;
+    mins.addEventListener('change', () => { todo.minutes = Math.max(5, Number(mins.value) || 60); commit(); });
+    const unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = '분';
+    row2.append(note, mins, unit);
+
+    const barBg = document.createElement('div');
+    barBg.className = 'bar-bg';
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill';
+    const pct = todo.minutes > 0 ? Math.min(100, (ms / 60000) / todo.minutes * 100) : 0;
+    fill.style.width = pct + '%';
+    fill.style.background = todo.color;
+    barBg.appendChild(fill);
+
+    item.append(row1, row2, barBg);
+    wrap.appendChild(item);
+  }
+}
+
+function renderTemplates() {
+  const wrap = document.getElementById('tpl-list');
+  wrap.innerHTML = '';
+  for (const tpl of state.templates) {
+    const card = document.createElement('div');
+    card.className = 'tpl';
+
+    const trow = document.createElement('div');
+    trow.className = 'trow';
+
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.value = tpl.color;
+    color.addEventListener('change', () => { tpl.color = color.value; commit(); });
+
+    const nm = document.createElement('input');
+    nm.className = 'tnm';
+    nm.value = tpl.name;
+    nm.placeholder = '과목 이름';
+    nm.addEventListener('change', () => { tpl.name = nm.value || '과목'; commit(); });
+
+    const add = document.createElement('button');
+    add.className = 'add';
+    add.textContent = '＋ 추가';
+    add.addEventListener('click', () => {
+      state.todos.push({
+        id: uid(), name: tpl.name, color: tpl.color,
+        note: tpl.note || '', minutes: tpl.minutes,
+        sessions: [], runningStart: null, done: false,
+      });
+      commit();
+    });
+
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '✕';
+    del.addEventListener('click', () => {
+      state.templates = state.templates.filter(t => t.id !== tpl.id);
+      commit();
+    });
+
+    trow.append(color, nm, add, del);
+
+    const row2 = document.createElement('div');
+    row2.className = 'row2';
+    const note = document.createElement('input');
+    note.className = 'note-in';
+    note.value = tpl.note || '';
+    note.placeholder = '기본 메모 (예: 미적분 3단원)';
+    note.addEventListener('change', () => { tpl.note = note.value; commit(); });
+    const mins = document.createElement('input');
+    mins.className = 'min-in';
+    mins.type = 'number';
+    mins.min = 5; mins.step = 5;
+    mins.value = tpl.minutes;
+    mins.addEventListener('change', () => { tpl.minutes = Math.max(5, Number(mins.value) || 60); commit(); });
+    const unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = '분';
+    row2.append(note, mins, unit);
+
+    card.append(trow, row2);
+    wrap.appendChild(card);
+  }
+
+  const addBtn = document.createElement('button');
+  addBtn.className = 'add-tpl-btn';
+  addBtn.textContent = '＋ 과목 추가';
+  addBtn.addEventListener('click', () => {
+    state.templates.push({
+      id: uid(),
+      name: '새 과목',
+      color: PALETTE[state.templates.length % PALETTE.length],
+      note: '',
+      minutes: 60,
+    });
+    commit();
+  });
+  wrap.appendChild(addBtn);
+}
+
+function dayStartMs() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function renderTimetable(now) {
+  const wrap = document.getElementById('timetable');
+  wrap.innerHTML = '';
+  const day0 = dayStartMs();
+  const CELL_MS = 10 * 60 * 1000;
+
+  const blocks = [];
+  for (const todo of state.todos) {
+    for (const s of (todo.sessions || [])) blocks.push({ start: s.start, end: s.end, color: todo.color });
+    if (todo.runningStart) blocks.push({ start: todo.runningStart, end: now, color: todo.color });
+  }
+
+  const table = document.createElement('div');
+  table.className = 'timetable';
+  const nowCell = Math.floor((now - day0) / CELL_MS);
+
+  for (let h = 0; h < 24; h++) {
+    const row = document.createElement('div');
+    row.className = 'tt-row';
+    const label = document.createElement('span');
+    label.className = 'tt-hour';
+    label.textContent = h;
+    const cells = document.createElement('div');
+    cells.className = 'tt-cells';
+    for (let i = 0; i < 6; i++) {
+      const idx = h * 6 + i;
+      const cStart = day0 + idx * CELL_MS;
+      const cEnd = cStart + CELL_MS;
+      const cell = document.createElement('div');
+      cell.className = 'tt-cell' + (idx === nowCell ? ' now' : '');
+      let best = null, bestOverlap = 0;
+      for (const b of blocks) {
+        const ov = Math.min(b.end, cEnd) - Math.max(b.start, cStart);
+        if (ov > bestOverlap) { bestOverlap = ov; best = b; }
+      }
+      if (best && bestOverlap > 0) {
+        cell.style.background = best.color;
+        cell.style.opacity = Math.max(0.35, Math.min(1, bestOverlap / CELL_MS)).toFixed(2);
+      }
+      cells.appendChild(cell);
+    }
+    row.append(label, cells);
+    table.appendChild(row);
+  }
+  wrap.appendChild(table);
+}
+
+function renderLegend(now) {
+  const wrap = document.getElementById('legend');
+  wrap.innerHTML = '';
+  let totalMs = 0;
+  for (const todo of state.todos) {
+    const ms = studiedMs(todo, now);
+    totalMs += ms;
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = todo.color;
+    const nm = document.createElement('span');
+    nm.textContent = todo.name;
+    const tm = document.createElement('span');
+    tm.className = 'lg-time';
+    tm.textContent = fmtMin(ms / 60000) + ' / ' + fmtMin(todo.minutes);
+    item.append(dot, nm, tm);
+    wrap.appendChild(item);
+  }
+  document.getElementById('total-label').textContent = totalMs > 0 ? '총 ' + fmtMin(totalMs / 60000) : '';
+}
+
+function render() {
+  rolloverIfNewDay();
+  const now = Date.now();
+  const d = new Date();
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  document.getElementById('date-label').textContent =
+    (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + days[d.getDay()] + ')';
+  renderTodos(now);
+  renderTemplates();
+  renderTimetable(now);
+  renderLegend(now);
+}
+
+render();
+
+setInterval(() => {
+  const a = document.activeElement;
+  if (a && a.tagName === 'INPUT' && (a.type === 'text' || a.type === 'number')) return;
+  if (state.todos.some(t => t.runningStart)) render();
+}, 1000);
+
+// 다른 탭/홈화면 앱으로 갔다 돌아왔을 때 갱신
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+setInterval(rolloverIfNewDay, 60000);
+</script>
+</body>
+</html>
