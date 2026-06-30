@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>📐 해설 바로가기 버튼 만들기</title>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: #16181d; color: #e8eaf0;
+    display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px; background: #1d2027;
+    border-bottom: 1px solid #2a2e38; flex-shrink: 0;
+  }
+  header h1 { font-size: 17px; }
+  header a.back { margin-left: auto; color: #9aa3b5; font-size: 13px; text-decoration: none; }
+  main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+  section { background: #1d2027; border: 1px solid #2a2e38; border-radius: 14px; overflow: hidden; }
+  section > h2 { font-size: 14px; padding: 13px 16px; border-bottom: 1px solid #2a2e38; color: #b8c0d0; }
+  section > h2 .step { color: #ffd166; }
+  .body { padding: 14px 16px; }
+  p.hint { color: #9aa3b5; font-size: 13px; line-height: 1.7; }
+  p.hint b { color: #cdd4e2; }
+
+  .intro { background: #1a1d24; border: 1px solid #2a2e38; border-radius: 14px; padding: 14px 16px; }
+  .intro h3 { font-size: 14px; color: #ffd166; margin-bottom: 8px; }
+  .intro ol { padding-left: 20px; color: #b8c0d0; font-size: 13px; line-height: 1.85; }
+
+  .file-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  label.filebtn {
+    background: #2e7d4f; color: #fff; border-radius: 10px;
+    padding: 12px 18px; font-size: 15px; font-weight: bold;
+    cursor: pointer; min-height: 44px; display: inline-flex; align-items: center;
+  }
+  #file-info { color: #9aa3b5; font-size: 13px; }
+  #file-info b { color: #ffd166; }
+
+  /* 링크 추가 입력 */
+  .add-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .fld { display: flex; flex-direction: column; gap: 5px; }
+  .fld label { font-size: 12px; color: #8891a5; }
+  .fld input[type="number"] {
+    width: 92px; background: #1a1d24; border: 1px solid #2e3442; border-radius: 8px;
+    color: #e8eaf0; font-size: 16px; padding: 10px; outline: none; text-align: center;
+  }
+  .chk { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #b8c0d0; padding-bottom: 11px; }
+  .chk input { width: 20px; height: 20px; }
+  button.add {
+    background: #2e3442; color: #e8eaf0; border: 1px solid #3d4454;
+    border-radius: 10px; padding: 11px 18px; font-size: 14px; font-weight: bold;
+    cursor: pointer; min-height: 44px; white-space: nowrap;
+  }
+  .bulk { margin-top: 6px; }
+  .bulk summary { color: #8891a5; font-size: 13px; cursor: pointer; padding: 6px 0; }
+  .bulk textarea {
+    width: 100%; min-height: 80px; background: #1a1d24; border: 1px solid #2e3442;
+    border-radius: 8px; color: #c8d0e0; font-size: 14px; padding: 10px; outline: none;
+    margin-top: 6px; resize: vertical; font-family: inherit;
+  }
+
+  .links-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .link-row {
+    display: flex; align-items: center; gap: 10px;
+    background: #242833; border: 1px solid #323848; border-radius: 10px; padding: 10px 12px;
+  }
+  .link-row .desc { flex: 1; font-size: 14px; }
+  .link-row .desc .arrow { color: #4f8ef7; font-weight: bold; }
+  .link-row .badge { font-size: 11px; color: #41c98e; border: 1px solid #2e5f47; border-radius: 6px; padding: 2px 6px; }
+  .link-row .del { background: none; border: none; color: #5b6478; font-size: 18px; cursor: pointer; padding: 4px 8px; }
+  .empty { color: #6b7488; font-size: 13px; text-align: center; padding: 18px; }
+
+  /* 디자인 옵션 */
+  .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 520px){ .opt-grid { grid-template-columns: 1fr; } }
+  .opt label.t { font-size: 12px; color: #8891a5; display: block; margin-bottom: 6px; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button {
+    flex: 1; min-width: 64px; background: #242833; border: 1px solid #323848; border-radius: 9px;
+    color: #b8c0d0; font-size: 13px; padding: 10px 8px; cursor: pointer; min-height: 42px;
+  }
+  .seg button.sel { background: #28406b; border-color: #4f8ef7; color: #fff; }
+  .opt input[type="text"] {
+    width: 100%; background: #1a1d24; border: 1px solid #2e3442; border-radius: 8px;
+    color: #e8eaf0; font-size: 15px; padding: 10px; outline: none;
+  }
+  .opt input[type="color"] { width: 46px; height: 38px; border: none; background: none; cursor: pointer; }
+
+  /* 미리보기 */
+  .preview-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .page-mock { position: relative; width: 150px; height: 212px; background: #f4f1ea; border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.4); flex-shrink: 0; overflow: hidden; }
+  .page-mock .lines { position: absolute; inset: 16px; display: flex; flex-direction: column; gap: 7px; }
+  .page-mock .lines i { display: block; height: 4px; background: #d9d3c6; border-radius: 2px; }
+  .page-mock .lines i:nth-child(3n){ width: 70%; }
+  .pill { position: absolute; display: inline-flex; align-items: center; border-radius: 5px; font-weight: 600; white-space: nowrap; }
+
+  .gen-row { display: flex; flex-direction: column; gap: 10px; }
+  button.generate {
+    background: #4f8ef7; color: #fff; border: none; border-radius: 12px;
+    padding: 16px; font-size: 16px; font-weight: bold; cursor: pointer; min-height: 52px;
+  }
+  button.generate:disabled { opacity: 0.5; }
+  #status { font-size: 13px; color: #9aa3b5; min-height: 18px; text-align: center; }
+  #status.err { color: #f76e6e; }
+  #status.ok { color: #41c98e; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>📐 해설 바로가기 버튼</h1>
+    <a class="back" href="index.html">← 플래너로</a>
+  </header>
+  <main>
+    <div class="wrap">
+
+      <div class="intro">
+        <h3>이게 뭔가요?</h3>
+        <ol>
+          <li>수학의 정석 PDF를 올리고, <b>문제 쪽 → 해설 쪽</b>을 정해주세요.</li>
+          <li>각 페이지 구석에 <b>작고 은은한 버튼</b>이 들어간 새 PDF가 만들어져요.</li>
+          <li>그 PDF를 굿노트로 가져오면, 버튼을 <b>한 번 탭</b>해서 문제↔해설로 바로 이동해요.</li>
+        </ol>
+      </div>
+
+      <section>
+        <h2><span class="step">STEP 1.</span> PDF 선택</h2>
+        <div class="body">
+          <div class="file-row">
+            <label class="filebtn">📄 PDF 고르기
+              <input type="file" id="file" accept="application/pdf" hidden>
+            </label>
+            <span id="file-info">아직 선택 안 됨</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">STEP 2.</span> 바로가기 추가</h2>
+        <div class="body">
+          <p class="hint" style="margin-bottom:12px">
+            쪽 번호는 <b>PDF 맨 앞부터 센 번호</b>예요(표지가 1쪽). 굿노트/뷰어 하단에 보이는 페이지 번호와 같습니다.
+            한 번 탭으로 돌아오는 버튼도 함께 넣으려면 ‘돌아오기’를 켜두세요.
+          </p>
+          <div class="add-form">
+            <div class="fld">
+              <label>문제 쪽</label>
+              <input type="number" id="from" min="1" placeholder="예: 58">
+            </div>
+            <div class="fld">
+              <label>해설 쪽</label>
+              <input type="number" id="to" min="1" placeholder="예: 412">
+            </div>
+            <label class="chk"><input type="checkbox" id="back" checked> 돌아오기 버튼도</label>
+            <button class="add" id="add-btn">＋ 추가</button>
+          </div>
+
+          <details class="bulk">
+            <summary>여러 개 한 번에 넣기</summary>
+            <p class="hint" style="margin-top:6px">한 줄에 하나씩 <b>문제쪽, 해설쪽</b> 형식으로 적고 ‘목록에 추가’를 누르세요. (예: <code>58, 412</code>)</p>
+            <textarea id="bulk-text" placeholder="58, 412&#10;59, 413&#10;72, 420"></textarea>
+            <button class="add" id="bulk-btn" style="margin-top:8px">목록에 추가</button>
+          </details>
+
+          <div class="links-list" id="links-list"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">STEP 3.</span> 버튼 모양 (방해되지 않게)</h2>
+        <div class="body">
+          <div class="opt-grid">
+            <div class="opt">
+              <label class="t">위치</label>
+              <div class="seg" id="corner-seg">
+                <button data-v="top-right" class="sel">오른쪽 위</button>
+                <button data-v="top-left">왼쪽 위</button>
+                <button data-v="bottom-right">오른쪽 아래</button>
+                <button data-v="bottom-left">왼쪽 아래</button>
+              </div>
+            </div>
+            <div class="opt">
+              <label class="t">크기</label>
+              <div class="seg" id="size-seg">
+                <button data-v="small" class="sel">작게</button>
+                <button data-v="medium">보통</button>
+              </div>
+            </div>
+            <div class="opt">
+              <label class="t">해설 버튼 글자</label>
+              <input type="text" id="sol-label" value="해설" maxlength="8">
+            </div>
+            <div class="opt">
+              <label class="t">돌아오기 버튼 글자</label>
+              <input type="text" id="back-label" value="문제" maxlength="8">
+            </div>
+            <div class="opt">
+              <label class="t">색상</label>
+              <input type="color" id="color" value="#4f8ef7">
+            </div>
+          </div>
+
+          <div class="preview-wrap" style="margin-top:18px">
+            <div class="page-mock" id="page-mock">
+              <div class="lines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <span class="pill" id="pill">해설 →</span>
+            </div>
+            <p class="hint">실제 페이지 대비 버튼 크기예요.<br>구석에 작게 들어가서 문제 푸는 영역을 가리지 않아요.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="body gen-row">
+          <button class="generate" id="gen-btn">버튼 넣은 PDF 만들기 & 저장</button>
+          <div id="status"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+<script>
+const FONT_URLS = [
+  'https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk@main/Sans/SubsetOTF/KR/NotoSansKR-Regular.otf',
+  'https://raw.githubusercontent.com/googlefonts/noto-cjk/main/Sans/SubsetOTF/KR/NotoSansKR-Regular.otf',
+];
+
+let pdfBytes = null, pdfName = '', pageCount = 0, fontBytes = null;
+const links = [];
+const design = { corner: 'top-right', size: 'small', solLabel: '해설', backLabel: '문제', color: '#4f8ef7' };
+
+const $ = id => document.getElementById(id);
+function statusMsg(msg, kind) { const s = $('status'); s.textContent = msg; s.className = kind || ''; }
+
+/* ---------- STEP 1: file ---------- */
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  pdfName = f.name;
+  $('file-info').textContent = '불러오는 중...';
+  try {
+    pdfBytes = await f.arrayBuffer();
+    const doc = await PDFLib.PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+    pageCount = doc.getPageCount();
+    $('file-info').innerHTML = '<b>' + pdfName + '</b> · 총 ' + pageCount + '쪽';
+    $('from').max = pageCount; $('to').max = pageCount;
+  } catch (err) {
+    pdfBytes = null;
+    $('file-info').textContent = '이 PDF를 열 수 없어요 (' + err.message + ')';
+  }
+});
+
+/* ---------- STEP 2: links ---------- */
+function addLink(from, to, back) {
+  from = parseInt(from, 10); to = parseInt(to, 10);
+  if (!from || !to) { statusMsg('문제 쪽과 해설 쪽을 모두 적어주세요.', 'err'); return false; }
+  if (from === to) { statusMsg('문제 쪽과 해설 쪽이 같아요.', 'err'); return false; }
+  if (pageCount && (from > pageCount || to > pageCount)) {
+    statusMsg('이 PDF는 ' + pageCount + '쪽까지예요.', 'err'); return false;
+  }
+  links.push({ from, to, back: !!back });
+  statusMsg('');
+  renderLinks();
+  return true;
+}
+
+$('add-btn').addEventListener('click', () => {
+  if (addLink($('from').value, $('to').value, $('back').checked)) {
+    $('from').value = ''; $('to').value = ''; $('from').focus();
+  }
+});
+
+$('bulk-btn').addEventListener('click', () => {
+  const lines = $('bulk-text').value.split('\n');
+  let n = 0;
+  for (const line of lines) {
+    const m = line.match(/(\d+)\s*[,\t ]\s*(\d+)/);
+    if (m && addLink(m[1], m[2], $('back').checked)) n++;
+  }
+  if (n) { $('bulk-text').value = ''; statusMsg(n + '개를 목록에 추가했어요.', 'ok'); }
+  else statusMsg('「문제쪽, 해설쪽」 형식으로 적어주세요.', 'err');
+});
+
+function renderLinks() {
+  const wrap = $('links-list');
+  wrap.innerHTML = '';
+  if (links.length === 0) {
+    wrap.innerHTML = '<div class="empty">아직 추가된 바로가기가 없어요.</div>';
+    return;
+  }
+  links.forEach((lk, i) => {
+    const row = document.createElement('div');
+    row.className = 'link-row';
+    const desc = document.createElement('span');
+    desc.className = 'desc';
+    desc.innerHTML = '문제 <b>' + lk.from + '쪽</b> <span class="arrow">→</span> 해설 <b>' + lk.to + '쪽</b>';
+    row.appendChild(desc);
+    if (lk.back) {
+      const b = document.createElement('span');
+      b.className = 'badge';
+      b.textContent = '↩ 돌아오기';
+      row.appendChild(b);
+    }
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '✕';
+    del.addEventListener('click', () => { links.splice(i, 1); renderLinks(); });
+    row.appendChild(del);
+    wrap.appendChild(row);
+  });
+}
+renderLinks();
+
+/* ---------- STEP 3: design ---------- */
+function bindSeg(segId, key) {
+  $(segId).addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    design[key] = btn.dataset.v;
+    [...$(segId).children].forEach(c => c.classList.toggle('sel', c === btn));
+    updatePreview();
+  });
+}
+bindSeg('corner-seg', 'corner');
+bindSeg('size-seg', 'size');
+$('sol-label').addEventListener('input', e => { design.solLabel = e.target.value || '해설'; updatePreview(); });
+$('back-label').addEventListener('input', e => { design.backLabel = e.target.value || '문제'; });
+$('color').addEventListener('input', e => { design.color = e.target.value; updatePreview(); });
+
+function updatePreview() {
+  const pill = $('pill');
+  pill.textContent = design.solLabel + ' →';
+  const fs = design.size === 'small' ? 8 : 10;
+  pill.style.fontSize = fs + 'px';
+  pill.style.padding = (design.size === 'small' ? '3px 6px' : '4px 8px');
+  const c = design.color;
+  pill.style.color = c;
+  pill.style.background = hexToRgba(c, 0.14);
+  pill.style.border = '0.8px solid ' + hexToRgba(c, 0.55);
+  const m = 8;
+  pill.style.top = pill.style.bottom = pill.style.left = pill.style.right = 'auto';
+  if (design.corner.includes('top')) pill.style.top = m + 'px'; else pill.style.bottom = m + 'px';
+  if (design.corner.includes('left')) pill.style.left = m + 'px'; else pill.style.right = m + 'px';
+}
+function hexToRgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+updatePreview();
+
+/* ---------- geometry (visual corner -> unrotated user space) ---------- */
+function visualToUser(vx, vy, W, H, rot) {
+  rot = ((rot % 360) + 360) % 360;
+  switch (rot) {
+    case 90:  return { x: W - vy, y: vx };
+    case 180: return { x: W - vx, y: H - vy };
+    case 270: return { x: vy,     y: H - vx };
+    default:  return { x: vx,     y: vy };
+  }
+}
+function placeButton(W, H, rot, corner, bw, bh, margin, padX, fontSize) {
+  rot = ((rot % 360) + 360) % 360;
+  const vw = (rot === 90 || rot === 270) ? H : W;
+  const vh = (rot === 90 || rot === 270) ? W : H;
+  const left = corner.includes('left'), bottom = corner.includes('bottom');
+  const vx0 = left ? margin : vw - margin - bw;
+  const vy0 = bottom ? margin : vh - margin - bh;
+  const cs = [
+    visualToUser(vx0, vy0, W, H, rot),
+    visualToUser(vx0 + bw, vy0, W, H, rot),
+    visualToUser(vx0, vy0 + bh, W, H, rot),
+    visualToUser(vx0 + bw, vy0 + bh, W, H, rot),
+  ];
+  const xs = cs.map(c => c.x), ys = cs.map(c => c.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const t = visualToUser(vx0 + padX, vy0 + (bh - fontSize) / 2 + fontSize * 0.2, W, H, rot);
+  return { x, y, w, h, tx: t.x, ty: t.y };
+}
+
+/* ---------- font ---------- */
+async function loadFont() {
+  if (fontBytes) return fontBytes;
+  for (const url of FONT_URLS) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) { fontBytes = await r.arrayBuffer(); return fontBytes; }
+    } catch (e) { /* try next */ }
+  }
+  throw new Error('한글 폰트를 불러오지 못했어요. 인터넷 연결을 확인해주세요.');
+}
+
+/* ---------- generate ---------- */
+$('gen-btn').addEventListener('click', generate);
+
+async function generate() {
+  if (typeof PDFLib === 'undefined') { statusMsg('PDF 라이브러리 로드 실패. 새로고침 후 다시 시도해주세요.', 'err'); return; }
+  if (!pdfBytes) { statusMsg('먼저 PDF를 골라주세요.', 'err'); return; }
+  if (links.length === 0) { statusMsg('바로가기를 한 개 이상 추가해주세요.', 'err'); return; }
+
+  const { PDFDocument, PDFName, PDFNull, rgb, degrees } = PDFLib;
+  const btn = $('gen-btn');
+  btn.disabled = true;
+  try {
+    statusMsg('한글 폰트 불러오는 중... (처음 한 번만)');
+    const fb = await loadFont();
+
+    statusMsg('PDF 처리 중...');
+    const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+    doc.registerFontkit(window.fontkit);
+    const font = await doc.embedFont(fb, { subset: true });
+    const pages = doc.getPages();
+    const n = pages.length;
+    const col = hexToRgbObj(design.color, rgb);
+
+    function addGoToLink(fromPage, toPage, rect) {
+      const dest = doc.context.obj([toPage.ref, PDFName.of('XYZ'), PDFNull, PDFNull, PDFNull]);
+      const annot = doc.context.obj({
+        Type: 'Annot', Subtype: 'Link',
+        Rect: [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h],
+        Border: [0, 0, 0],
+        A: { Type: 'Action', S: 'GoTo', D: dest },
+      });
+      const ref = doc.context.register(annot);
+      let annots = fromPage.node.get(PDFName.of('Annots'));
+      if (!annots) { annots = doc.context.obj([]); fromPage.node.set(PDFName.of('Annots'), annots); }
+      annots.push(ref);
+    }
+
+    function drawButton(fromPage, toPage, text) {
+      const rot = fromPage.getRotation().angle;
+      const W = fromPage.getWidth(), H = fromPage.getHeight();
+      const fontSize = design.size === 'small' ? 8.5 : 10.5;
+      const padX = fontSize * 0.75;
+      const textW = font.widthOfTextAtSize(text, fontSize);
+      const bw = textW + padX * 2;
+      const bh = fontSize + (design.size === 'small' ? 8 : 10);
+      const margin = 14;
+      const b = placeButton(W, H, rot, design.corner, bw, bh, margin, padX, fontSize);
+      fromPage.drawRectangle({
+        x: b.x, y: b.y, width: b.w, height: b.h,
+        color: col, opacity: 0.14,
+        borderColor: col, borderOpacity: 0.55, borderWidth: 0.8,
+      });
+      fromPage.drawText(text, { x: b.tx, y: b.ty, size: fontSize, font, color: col, opacity: 0.92, rotate: degrees(rot) });
+      addGoToLink(fromPage, toPage, b);
+    }
+
+    let added = 0;
+    const skipped = [];
+    for (const lk of links) {
+      const fi = lk.from - 1, ti = lk.to - 1;
+      if (fi < 0 || fi >= n || ti < 0 || ti >= n) { skipped.push(lk.from + '→' + lk.to); continue; }
+      drawButton(pages[fi], pages[ti], design.solLabel + ' →');
+      added++;
+      if (lk.back) { drawButton(pages[ti], pages[fi], '← ' + design.backLabel); added++; }
+    }
+
+    statusMsg('PDF 저장 중...');
+    const out = await doc.save();
+    const base = pdfName.replace(/\.pdf$/i, '');
+    downloadBytes(out, base + '_링크.pdf');
+
+    let msg = '완료! 버튼 ' + added + '개를 넣었어요. 받은 PDF를 굿노트로 가져오세요.';
+    if (skipped.length) msg += ' (범위를 벗어나 건너뜀: ' + skipped.join(', ') + ')';
+    statusMsg(msg, 'ok');
+  } catch (err) {
+    statusMsg('오류: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function hexToRgbObj(hex, rgb) {
+  const n = parseInt(hex.slice(1), 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
+function downloadBytes(bytes, filename) {
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+</script>
+</body>
+</html>
